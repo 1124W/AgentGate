@@ -1,0 +1,39 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Env & secrets
+.env
+.env.*
+!.env.example
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+# Claude Code 本地权限设置（每人一份，不入库；设计文档 .claude/plan/ 照常提交）
+.claude/settings.local.json
+
+# Logs
+*.log
+
+# 评测报告：markdown 表进库（evals/reports/latest.md），原始 json 不进——
+# 里面的耗时受本机负载影响，进库只会制造无意义的 diff。
+evals/reports/raw-*.json
+
+# Local Windows reproduction environment
+runtime/
+tools/
+web/node_modules/
+web/dist/
+web/*.tsbuildinfo
+.local-notes/

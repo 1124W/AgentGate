@@ -1,0 +1,12 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - alerts.yml
+
+scrape_configs:
+  - job_name: agentgate
+    static_configs:
+      # app：compose 网络内的应用容器；host.docker.internal：宿主机裸跑 uvicorn 的场景
+      - targets: ["app:8000", "host.docker.internal:8000"]
