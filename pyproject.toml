@@ -42,6 +42,12 @@ include = ["app*"]
 asyncio_mode = "auto"
 testpaths = ["tests"]
 
+# Keep the CI lint gate focused on correctness and core style rules.
+# FastAPI intentionally calls Depends() in parameter defaults.
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "B"]
+ignore = ["B008"]
+
 # mypy 配置放在 pyproject 而不是 mypy.ini：ini 文件由 configparser 按**系统 locale**
 # 解码，中文注释在 GBK 环境（中文 Windows）下直接把 mypy 打崩成 UnicodeDecodeError。
 # TOML 规范强制 UTF-8，注释想写中文就写中文。

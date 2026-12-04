@@ -377,7 +377,7 @@ class AgentLoop:
                 apply_mutation=self._make_applier(session_id),
                 pre_approved=approved_ids,
             )
-            for call, r in zip(to_run, run_results):
+            for call, r in zip(to_run, run_results, strict=True):
                 results_by_id[call.id] = r
 
         # 按原始调用顺序回填一条 tool 消息
@@ -797,7 +797,7 @@ class AgentLoop:
             self._absorb_subagent_usage(st, results)
 
             # —— 结果回填 DAG：一条 tool 消息承载所有结果块 ——
-            result_blocks = [_result_block(tc, r) for tc, r in zip(tool_calls, results)]
+            result_blocks = [_result_block(tc, r) for tc, r in zip(tool_calls, results, strict=True)]
             await self.store.append_event(
                 session_id,
                 kind=EventKind.message,
@@ -806,7 +806,7 @@ class AgentLoop:
             )
             # 结果已配对落库，这批不再是待配对的
             st.pending_tool_calls = []
-            for tc, r in zip(tool_calls, results):
+            for tc, r in zip(tool_calls, results, strict=True):
                 seq += 1
                 yield Event.tool_result(tc.id, tc.name, r.ok, r.display or r.content, seq)
             st.last_seq = seq

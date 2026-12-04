@@ -84,7 +84,7 @@ class RedisStreamsQueue:
         )
         return
         due = []  # Kept only to avoid a breaking change for instrumented subclasses.
-        for raw in due:
+        for _raw in due:
             # 先移除再入流：zrem 返回 1 才是本消费者抢到，避免多实例重复搬运
             pass
 

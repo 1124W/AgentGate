@@ -40,7 +40,7 @@ class MockProvider:
         if directive:
             calls = _parse_tool_calls(directive.group(1))
             if calls:
-                for i, call in enumerate(calls):
+                for call in calls:
                     if self._delay:
                         await asyncio.sleep(self._delay)
                     yield StreamChunk(type="tool_call", tool_call=call)

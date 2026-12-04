@@ -36,7 +36,7 @@ jobs:
       - name: Install
         run: |
           python -m pip install -U pip
-          pip install -e ".[dev]" ruff mypy
+          pip install -e ".[dev]" ruff==0.17.6 mypy
       - name: Lint (ruff)
         run: ruff check app tests
       - name: Type check (mypy, core is a hard gate)

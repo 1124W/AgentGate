@@ -11,9 +11,9 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime
 
-from app.domain.enums import EventKind, Role, SessionState
+from app.domain.enums import Role, SessionState
 from app.domain.llm import StreamChunk, ToolCall, Usage
-from app.domain.models import ContentBlock, Session, SessionEvent
+from app.domain.models import Session, SessionEvent
 from app.domain.tool import ToolResult, ToolSpec
 from app.orchestration.agent_loop import AgentLoop
 from app.orchestration.steering import InMemorySteeringQueue
