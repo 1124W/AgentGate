@@ -152,7 +152,18 @@ async def _run_concurrent_batch(
                 call, registry, ctx, on_progress, call.id in approved
             )
 
-    batch_results = await asyncio.gather(*(one(c) for c in batch.calls))
+    tasks = [asyncio.create_task(one(c)) for c in batch.calls]
+    try:
+        batch_results = await asyncio.gather(*tasks)
+    except BaseException:
+        # gather 收到第一个异常就返回，但不会取消兄弟任务。若直接向 Loop 冒泡，
+        # 其余工具会在 run 已收尾后继续执行（取消、确认挂起和断连都可能触发）。
+        # 等它们真正停止后再冒泡，避免留下脱管的外部调用。
+        for task in tasks:
+            if not task.done():
+                task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        raise
     for call, r in zip(batch.calls, batch_results, strict=True):
         results[call.id] = r
 

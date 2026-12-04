@@ -23,6 +23,7 @@ from app.domain.tool import (
 from app.domain.llm import ToolCall
 from app.orchestration.cancel import Cancelled, CancelToken, InMemoryCancelStore
 from app.orchestration.tool_executor import (
+    MAX_TOOL_CONCURRENCY,
     ConfirmationRequired,
     execute_batched,
     partition_tool_calls,
@@ -261,7 +262,7 @@ async def test_cancel_midway_stops_remaining_tools():
 
 
 async def test_cancel_checked_inside_concurrent_batch():
-    """并发批同样要逐个检查：一批只读工具，取消后剩下的不该再发出去。"""
+    """并发批超过并发上限时，取消后排队中的工具不该再发出去。"""
     store = InMemoryCancelStore()
 
     async def _cancel_now():
@@ -271,13 +272,70 @@ async def test_cancel_checked_inside_concurrent_batch():
         _spec("reader", read_only=True, safe=True), after=_cancel_now
     )
     reg = _registry(tool)
-    calls = [_call("reader", f"c{i}") for i in range(6)]
+    calls = [
+        _call("reader", f"c{i}")
+        for i in range(MAX_TOOL_CONCURRENCY + 3)
+    ]
     token = CancelToken("run1", store, poll_interval_s=0.0)
 
     with pytest.raises(Cancelled):
         await execute_batched(calls, reg, ToolContext(), cancel_token=token)
-    # 并发批里已经进入信号量的会跑完，但不该 6 个全跑
-    assert tool.runs < 6
+    # 已进入信号量的工具可能跑完，排队中的不能在取消后开始。
+    assert tool.runs <= MAX_TOOL_CONCURRENCY
+
+
+async def test_cancel_cleans_up_running_concurrent_tools():
+    """一个排队调用发现取消后，已启动的同批任务必须在返回前收尾。"""
+    store = InMemoryCancelStore()
+
+    async def _cancel_now():
+        await store.request_cancel("run1", "cancelled_by_user")
+
+    class _BlockingTool(_FakeTool):
+        def __init__(self):
+            super().__init__(_spec("blocking", read_only=True, safe=True))
+            self.release = asyncio.Event()
+            self.started = 0
+            self.active = 0
+            self.cancelled = 0
+
+        async def call(self, args, ctx, on_progress=None):
+            self.started += 1
+            self.active += 1
+            try:
+                await self.release.wait()
+            except asyncio.CancelledError:
+                self.cancelled += 1
+                raise
+            finally:
+                self.active -= 1
+            return ToolResult(ok=True, content={"tool": self.spec.name})
+
+    canceller = _CountingTool(
+        _spec("canceller", read_only=True, safe=True), after=_cancel_now
+    )
+    blocking = _BlockingTool()
+    reg = _registry(canceller, blocking)
+    calls = [_call("canceller", "first")]
+    calls.extend(
+        _call("blocking", f"c{i}")
+        for i in range(MAX_TOOL_CONCURRENCY + 2)
+    )
+    token = CancelToken("run1", store, poll_interval_s=0.0)
+
+    try:
+        with pytest.raises(Cancelled):
+            await asyncio.wait_for(
+                execute_batched(calls, reg, ToolContext(), cancel_token=token),
+                timeout=2,
+            )
+        assert blocking.started > 0
+        assert blocking.active == 0
+        assert blocking.cancelled == blocking.started
+    finally:
+        # 断言失败时也释放测试用的阻塞工具，避免留下后台任务。
+        blocking.release.set()
+        await asyncio.sleep(0)
 
 
 async def test_no_token_behaves_as_before():
